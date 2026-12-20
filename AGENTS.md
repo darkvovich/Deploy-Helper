@@ -10,7 +10,7 @@
 - `shared/pull-deploy.sh` — **снапшот** скрипта, который установщик кладёт в `.deploy/pull-deploy.sh` (режим Webhook + Git). Правки дублируй в строковый литерал в `shared/deploy-install.php`.
 - `shared/check-funcs.php` — только диагностика, логики деплоя нет.
 - `vps/` — самостоятельный закрытый хук для VPS (вне webroot): `install.php`, `deploy.sh`, `hook.php`, `config.example.php`, `nginx-hook.conf`, `README.md`.
-- `dev/` — локальные тесты, `composer.json`/`vendor/`, вспомогательные файлы (в т.ч. `test_gitflic_cookie_download.php`).
+- `dev/` — локальные тесты и вспомогательные файлы (в `.gitignore`).
 
 ## Инварианты (не ломать)
 

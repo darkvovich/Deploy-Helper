@@ -8,7 +8,7 @@
 |---|---|
 | `shared/` | Всё для **shared-хостинга без SSH**: `deploy-install.php`, `deploy-hook.php`, `pull-deploy.sh`, `check-funcs.php` |
 | `vps/` | Закрытый деплой-хук для **VPS (Nginx + PHP-FPM, вне webroot)**: `install.php`, `deploy.sh`, `hook.php`, `config.example.php`, `nginx-hook.conf` и инструкция [vps/README.md](vps/README.md) |
-| `dev/` | Локальные эксперименты, тесты и зависимости (`composer.json`; `vendor/` и локальные куки исключены в `.gitignore`) |
+| `dev/` | Локальные эксперименты и тесты (исключено в `.gitignore`) |
 | `old/` | Архивные версии файлов (исключено в `.gitignore`) |
 
 ---

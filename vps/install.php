@@ -420,7 +420,8 @@ function tail_file(string $path, int $lines = 80): string
 
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host   = (string)($_SERVER['HTTP_HOST'] ?? 'example.com');
-$defaultDeployDir = __DIR__;
+$defaultDeployDir = is_dir('/srv/deploy') ? '/srv/deploy' : __DIR__;
+$defaultTargetDir = __DIR__;
 $defaultHookPath  = '/_deploy_' . substr(hash('sha256', __DIR__ . $csrf), 0, 10);
 $defaultHookUrl   = $scheme . '://' . $host . $defaultHookPath;
 $defaultPhpSock   = '/run/php/php-fpm.sock';
@@ -482,7 +483,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
             if (is_array($res['json']) && !empty($res['json']['message'])) {
                 $msg .= ': ' . (string)$res['json']['message'];
             }
-            send_json(['ok' => false, 'message' => $msg], 400);
+            send_json([
+                'ok'      => false,
+                'message' => $msg,
+                'debug'   => "POST https://api.gitflic.ru/user/settings/access-token/create\n"
+                           . "HTTP {$res['code']}\n"
+                           . substr(trim($res['body']) !== '' ? $res['body'] : '(пустой ответ)', 0, 1000),
+            ], 400);
         }
 
         $token = '';
@@ -551,7 +558,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
         }
         if ($listRes['code'] < 200 || $listRes['code'] >= 300) {
             $hint = $listRes['code'] === 403 ? ' (недостаточно прав или неверный API-токен)' : ($listRes['code'] === 404 ? ' (проект не найден)' : '');
-            send_json(['ok' => false, 'message' => 'Не удалось получить список вебхуков: HTTP ' . $listRes['code'] . $hint], 400);
+            send_json([
+                'ok'      => false,
+                'message' => 'Не удалось получить список вебхуков: HTTP ' . $listRes['code'] . $hint,
+                'debug'   => "GET {$apiEndpoint}\nHTTP {$listRes['code']}\n"
+                           . substr(trim($listRes['body']) !== '' ? $listRes['body'] : '(пустой ответ)', 0, 1000),
+            ], 400);
         }
 
         $existingList = $listRes['json']['_embedded']['webhookList'] ?? $listRes['json']['content'] ?? [];
@@ -589,7 +601,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
             if (is_array($createRes['json']) && !empty($createRes['json']['message'])) {
                 $msg .= ': ' . (string)$createRes['json']['message'];
             }
-            send_json(['ok' => false, 'message' => $msg], 400);
+            send_json([
+                'ok'      => false,
+                'message' => $msg,
+                'debug'   => "POST {$apiEndpoint}\nHTTP {$createRes['code']}\n"
+                           . substr(trim($createRes['body']) !== '' ? $createRes['body'] : '(пустой ответ)', 0, 1000),
+            ], 400);
         }
 
         $whId = is_array($createRes['json']) ? (string)($createRes['json']['id'] ?? '') : '';
@@ -763,7 +780,7 @@ if ($repos === []) {
         'enable' => true,
         'key'    => 'app',
         'url'    => '',
-        'target' => '/var/www/site',
+        'target' => $defaultTargetDir,
         'branch' => 'main',
     ];
 }
@@ -1054,6 +1071,7 @@ $logTail = tail_file($deployDir . '/deploy.log', 80);
       <button type="button" class="primary" id="btnCreateToken" onclick="submitCreateToken()">Выпустить и вставить</button>
     </div>
     <div class="modal-status" id="tokenStatus"></div>
+    <pre id="tokenDebug" style="display:none"></pre>
   </div>
 </div>
 
@@ -1072,6 +1090,7 @@ $logTail = tail_file($deployDir . '/deploy.log', 80);
       <button type="button" class="primary" id="btnCreateHook" onclick="submitCreateHook()">Проверить и создать</button>
     </div>
     <div class="modal-status" id="hookStatus"></div>
+    <pre id="hookDebug" style="display:none"></pre>
   </div>
 </div>
 
@@ -1189,6 +1208,7 @@ function openTokenModal(btn) {
   const key = activeRow.querySelector('.js-key').value.trim() || 'repo';
   document.getElementById('gf_token_name').value = 'vps-deploy-' + key;
   document.getElementById('tokenStatus').textContent = '';
+  setDebug('tokenDebug', '');
   document.getElementById('tokenModal').classList.add('open');
 }
 
@@ -1199,6 +1219,7 @@ function openHookModal(btn) {
   const sep = base.includes('?') ? '&' : '?';
   document.getElementById('hookPreviewUrl').textContent = 'URL вебхука: ' + base + sep + 'repo=' + key;
   document.getElementById('hookStatus').textContent = '';
+  setDebug('hookDebug', '');
   document.getElementById('hookModal').classList.add('open');
 }
 
@@ -1210,6 +1231,12 @@ function setStatus(elId, text, isOk) {
   const el = document.getElementById(elId);
   el.textContent = text;
   el.className = 'modal-status ' + (isOk ? 'ok' : 'err');
+}
+
+function setDebug(elId, text) {
+  const el = document.getElementById(elId);
+  el.textContent = text || '';
+  el.style.display = text ? 'block' : 'none';
 }
 
 async function postAction(data) {
@@ -1240,9 +1267,11 @@ async function submitCreateToken() {
         updateRowProvider(activeRow, false);
       }
       document.getElementById('gf_password').value = '';
+      setDebug('tokenDebug', '');
       setStatus('tokenStatus', json.message, true);
     } else {
       setStatus('tokenStatus', json.message || 'Ошибка создания токена', false);
+      setDebug('tokenDebug', json.debug || '');
     }
   } catch (e) {
     setStatus('tokenStatus', 'Сбой запроса к установщику', false);
@@ -1266,6 +1295,7 @@ async function submitCreateHook() {
       secret: document.getElementById('secret').value,
     });
     setStatus('hookStatus', json.message || (json.ok ? 'OK' : 'Ошибка'), !!json.ok);
+    setDebug('hookDebug', json.debug || '');
   } catch (e) {
     setStatus('hookStatus', 'Сбой запроса к установщику', false);
   } finally {

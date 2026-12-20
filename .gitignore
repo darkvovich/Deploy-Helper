@@ -1,11 +1,10 @@
 # Секреты и локальные конфиги
 .deploy/
 vps/config.php
-dev/gitflic_cookies.txt
 .env
+dev/
 
 # Зависимости и логи
-dev/vendor/
 *.log
 
 # Архив и служебные файлы ОС
