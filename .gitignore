@@ -1,0 +1,14 @@
+# Секреты и локальные конфиги
+.deploy/
+vps/config.php
+dev/gitflic_cookies.txt
+.env
+
+# Зависимости и логи
+dev/vendor/
+*.log
+
+# Архив и служебные файлы ОС
+old/
+.DS_Store
+Thumbs.db
